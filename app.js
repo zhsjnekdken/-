@@ -1,5 +1,6 @@
 import {demo, readDocument} from "./engine.js";
 import {generateQuality as generateQuestions} from "./quality.js?v=3";
+import {renderLab} from "./lab.js?v=4";
 
 const paths = {
   book:'<path d="M3 5.5c3.5-1 6.5-.5 9 2 2.5-2.5 5.5-3 9-2v13c-3.5-1-6.5-.5-9 2-2.5-2.5-5.5-3-9-2z"/><path d="M12 7.5v13"/>',
@@ -81,7 +82,7 @@ function save() {
 }
 let page="home", quiz=null, selectedBook="all", importMode="file", pendingFile=null, busy=false, toastTimer;
 let search="";
-const navItems=[["home","工作台","home"],["books","教材库","layers"],["practice","练习","target"],["mistakes","错题本","flag"]];
+const navItems=[["home","工作台","home"],["lab","实践项目","pen"],["books","教材库","layers"],["practice","练习","target"],["mistakes","错题本","flag"]];
 function toast(msg) {
   const el=$("#toast"); el.textContent=msg; el.classList.add("show");
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove("show"),3500);
@@ -122,7 +123,7 @@ function home() {
     '<div class="stats">'+stats.map(([i,c,n,l,id])=>'<button class="stat" data-action="nav" data-id="'+id+'"><span class="stat-icon '+c+'">'+icon(i,22)+'</span><span><strong>'+n+'</strong><small>'+l+'</small></span></button>').join("")+'</div>'+
     '<div class="dashboard-grid"><section class="panel"><div class="panel-head"><h2>最近教材</h2><button class="link-btn" data-action="nav" data-id="books">查看全部 '+icon("arrow",15)+'</button></div>'+
     (state.books.length?[...state.books].sort((a,b)=>b.created-a.created).slice(0,3).map(row).join(""):'<div class="empty">还没有教材，先导入一本吧。</div>')+
-    '</section><section class="panel practice-card"><div class="panel-head"><h2>开始练习</h2></div><div class="practice-symbol">'+icon("target",29)+'</div><h3>随机知识练习</h3><p>从教材题库中抽题，答题后查看原文解析。</p><button class="btn primary full" data-action="nav" data-id="practice">选择练习 '+icon("arrow",17)+'</button></section></div>');
+    '</section><section class="panel practice-card"><div class="panel-head"><h2>实践学习</h2></div><div class="practice-symbol">'+icon("pen",29)+'</div><h3>每日项目任务</h3><p>动手练习 SQL、Python 和计算机基础，记录作品成果。</p><button class="btn primary full" data-action="nav" data-id="lab">进入实践中心 '+icon("arrow",17)+'</button></section></div>');
 }
 function books() {
   const filtered=state.books.filter(b=>b.title.toLowerCase().includes(search.toLowerCase()));
@@ -239,8 +240,13 @@ function allQuestions() {return state.books.flatMap(b=>b.questions);}
 function reviewQuestions() {return state.books.flatMap(b=>[...b.questions,...(b.legacyQuestions||[])]);}
 function navigate(id) {
   page=id; quiz=null; closeModal();
-  if(id==="home") home(); else if(id==="books") books(); else if(id==="practice") practice(); else if(id==="mistakes") mistakes();
+  if(id==="home") home(); else if(id==="lab") lab(); else if(id==="books") books(); else if(id==="practice") practice(); else if(id==="mistakes") mistakes();
   window.scrollTo(0,0);
+}
+function lab() {
+  shell(head("实践项目","面向大数据专业的动手学习与实习作品积累。")+'<div id="lab-root"></div>');
+  state.lab ||= {};
+  renderLab($("#lab-root"),{data:state.lab,save});
 }
 function shuffled(a) {
   const b=[...a]; for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];} return b;
@@ -360,6 +366,10 @@ async function restoreBackup(file) {
     const addedIds=new Set(added.flatMap(b=>b.questions.map(q=>q.id)));
     state.books.push(...added);
     state.attempts.push(...incoming.attempts.filter(a=>addedIds.has(a.questionId)));
+    if(incoming.lab) {
+      state.lab ||= {};
+      for(const group of ["records","days","drafts"]) state.lab[group]={...(incoming.lab[group]||{}),...(state.lab[group]||{})};
+    }
     for(const id of addedIds) if(incoming.wrong[id]) state.wrong[id]=true;
     save(); books(); toast("已合并 "+added.length+" 本教材。已有教材保留当前记录。");
   } catch(e) {toast(e.message||"无法读取备份。");}

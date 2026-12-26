@@ -1,5 +1,5 @@
-const CACHE="zhixu-compact-v3";
-const FILES=["./","./index.html","./styles.css","./app.js","./engine.js","./quality.js","./favicon.svg","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
+const CACHE="zhixu-compact-v4";
+const FILES=["./","./index.html","./styles.css","./app.js","./engine.js","./quality.js","./lab.js","./lab-data.js","./sql-runner.js","./sql-wasm.js","./sql-wasm.wasm","./favicon.svg","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
 });
@@ -15,10 +15,10 @@ self.addEventListener("fetch",e=>{
       const hit=await c.match(e.request); if(hit) return hit;
       const response=await fetch(e.request); if(response.ok) await c.put(e.request,response.clone()); return response;
     }));
-  } else if(e.request.mode==="navigate"||FILES.some(f=>new URL(f,self.registration.scope).href===url.href)) {
+  } else if(e.request.mode==="navigate"||FILES.some(f=>new URL(f,self.registration.scope).href===url.origin+url.pathname)) {
     e.respondWith(caches.open(CACHE).then(async c=>{
       try {const response=await fetch(e.request); if(response.ok) await c.put(e.request,response.clone()); return response;}
-      catch {return (await c.match(e.request)) || (e.request.mode==="navigate"?await c.match("./index.html"):Response.error());}
+      catch {return (await c.match(e.request,{ignoreSearch:true})) || (e.request.mode==="navigate"?await c.match("./index.html"):Response.error());}
     }));
   }
 });
