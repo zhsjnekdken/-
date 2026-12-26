@@ -1,5 +1,5 @@
 import {demo, readDocument} from "./engine.js";
-import {generateQuality as generateQuestions} from "./quality.js";
+import {generateQuality as generateQuestions} from "./quality.js?v=3";
 
 const paths = {
   book:'<path d="M3 5.5c3.5-1 6.5-.5 9 2 2.5-2.5 5.5-3 9-2v13c-3.5-1-6.5-.5-9 2-2.5-2.5-5.5-3-9-2z"/><path d="M12 7.5v13"/>',
@@ -59,7 +59,7 @@ async function loadState() {
     database=null;
     try {const saved=JSON.parse(localStorage.getItem(key)); if(validState(saved)) state=saved;} catch {}
   }
-  for(const b of state.books) if(b.qualityVersion!==2) upgradeBook(b);
+  for(const b of state.books) if(b.qualityVersion!==3) upgradeBook(b);
   save(); navigate("home");
 }
 function upgradeBook(b) {
@@ -67,7 +67,7 @@ function upgradeBook(b) {
   const active=new Set(next.map(q=>q.id));
   const old=[...(b.legacyQuestions||[]),...b.questions].filter(q=>!active.has(q.id));
   b.legacyQuestions=[...new Map(old.map(q=>[q.id,q])).values()];
-  b.questions=next; b.qualityVersion=2;
+  b.questions=next; b.qualityVersion=3;
 }
 function save() {
   try {
@@ -128,7 +128,7 @@ function books() {
   const filtered=state.books.filter(b=>b.title.toLowerCase().includes(search.toLowerCase()));
   shell(head("教材库","管理已导入的教材，查看题库并开始练习。")+
     '<div class="toolbar"><input class="field" id="book-search" placeholder="搜索教材名称" value="'+esc(search)+'" aria-label="搜索教材"><button class="btn primary" data-action="import">'+icon("plus",17)+' 导入教材</button></div>'+
-    (filtered.length?'<div class="list-grid">'+[...filtered].sort((a,b)=>b.created-a.created).map(b=>'<section class="panel book-card"><div class="book-top"><div class="tile-icon lav">'+icon("book",25)+'</div><span class="pill">'+esc(b.kind)+'</span></div><h3>'+esc(b.title)+'</h3><p class="subtle">'+b.questions.length+' 道题 · '+b.text.length.toLocaleString()+' 字符</p><div class="actions"><button class="btn primary" data-action="start-book" data-id="'+esc(b.id)+'">'+icon("play",15)+' 练习</button><button class="btn outline" data-action="detail" data-id="'+esc(b.id)+'">查看题库</button><button class="btn delete-btn" data-action="delete" data-id="'+esc(b.id)+'">'+icon("trash",16)+' 删除教材</button></div></section>').join("")+'</div>':'<div class="panel empty">没有找到教材。</div>')+
+    (filtered.length?'<div class="list-grid">'+[...filtered].sort((a,b)=>b.created-a.created).map(b=>'<section class="panel book-card"><div class="book-top"><div class="tile-icon lav">'+icon("book",25)+'</div><button class="btn delete-btn" data-action="delete" data-id="'+esc(b.id)+'">'+icon("trash",16)+' 删除教材</button></div><h3>'+esc(b.title)+'</h3><p class="subtle">'+b.questions.length+' 道题 · '+b.text.length.toLocaleString()+' 字符</p><div class="actions"><button class="btn primary" data-action="start-book" data-id="'+esc(b.id)+'">'+icon("play",15)+' 练习</button><button class="btn outline" data-action="detail" data-id="'+esc(b.id)+'">查看题库</button></div></section>').join("")+'</div>':'<div class="panel empty">没有找到教材。</div>')+
     '<section class="panel backup-panel"><h2 class="section-title">学习数据备份</h2><p class="subtle">导出备份后，可在手机或其他浏览器的教材库中恢复。</p><div class="actions"><button class="btn outline" data-action="export">导出备份</button><button class="btn outline" data-action="restore">导入备份</button><input type="file" id="restore-input" accept=".json,application/json" hidden></div></section>');
 }
 function detail(id) {
@@ -137,7 +137,7 @@ function detail(id) {
   page="detail";
   shell(head(esc(b.title),"题库依据教材原文自动生成，可逐题检查。")+
     '<div class="toolbar"><button class="btn outline" data-action="nav" data-id="books">返回教材库</button><div class="actions" style="margin:0"><button class="btn outline danger" data-action="delete" data-id="'+esc(id)+'">'+icon("trash",16)+' 删除</button><button class="btn primary" data-action="start-book" data-id="'+esc(id)+'">'+icon("play",16)+' 开始练习</button></div></div>'+
-    '<section class="panel"><div class="panel-head"><h2>题库 · '+b.questions.length+' 题</h2></div><p class="subtle">重点等级为复习建议，依据见每题详情。</p><div class="actions"><button class="btn outline" data-action="scope" data-id="'+esc(id)+'">设置老师划定范围</button><button class="btn outline" data-action="research" data-id="'+esc(id)+'">核对教材来源</button></div>'+
+    '<section class="panel"><div class="panel-head"><h2>题库 · '+b.questions.length+' 题</h2></div><p class="subtle">重点等级为复习建议，依据见每题详情。</p><div class="actions"><button class="btn outline" data-action="scope" data-id="'+esc(id)+'">设置老师划定范围</button><button class="btn outline" data-action="research" data-id="'+esc(id)+'">核对教材来源</button><button class="btn outline" data-action="online" data-id="'+esc(id)+'">在线查找残句</button></div>'+
     b.questions.map((q,i)=>'<details class="question-preview"><summary><span class="pill">'+esc(q.level||"旧版")+'</span> '+(i+1)+'. '+esc(q.prompt)+'</summary><div class="explain"><b>答案</b> '+esc(q.answer)+metadata(q)+'<blockquote>'+esc(q.source)+'</blockquote></div></details>').join("")+'</section>');
 }
 function metadata(q) {
@@ -153,6 +153,73 @@ function scopeDialog(id, research=false) {
     (research?'<p class="subtle">请核对书名、版次、页码。搜索结果可能来自不同版本。</p><p class="actions"><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">搜索教材版本 ↗</a></p><p class="hint">补充你已核对的完整知识点及来源链接。补充内容将用于重新出题。</p><label class="label">来源网址</label><input class="field" id="source-url" type="url" placeholder="https://"><label class="label">已核对的完整知识点</label><textarea class="field" id="source-text" rows="4"></textarea>':
     '<p class="subtle">输入老师划定的章节名或知识点，按换行或逗号分隔。匹配内容优先评级。</p><label class="label">考试范围</label><textarea class="field" id="scope-text" rows="5">'+esc(b.scope||"")+'</textarea>')+
     '<div class="actions"><button class="btn primary" data-action="'+(research?"save-source":"save-scope")+'" data-id="'+esc(id)+'">保存并重新出题</button></div><p class="hint">旧题与已有错题记录会保留。</p><div class="error" id="scope-error"></div>');
+}
+function researchConfig() {
+  try {return JSON.parse(localStorage.getItem("zhixu-research-config")||"null");} catch {return null;}
+}
+function fragments(b) {
+  return [...new Set(b.text.split(/[\n。！？]+/).map(s=>s.trim()).filter(s=>
+    s.length>=10 && s.length<=150 && (/^[\p{Script=Han}][，、；：,]/u.test(s)||/^(而|并且|以及|但是|的)/.test(s))
+  ))].slice(0,5);
+}
+function onlineDialog(id) {
+  const b=state.books.find(x=>x.id===id); if(!b)return;
+  const config=researchConfig(), parts=fragments(b);
+  modal('<div class="modal-head"><h2 id="modal-title">在线查找残句</h2><button class="icon-btn" data-action="close">'+icon("close")+'</button></div>'+
+    '<p class="subtle">联网时会将最多 5 条可疑片段发送到你配置的检索服务，查找相关资料。来源与版本需要核对。</p>'+
+    '<label class="label">检索服务地址（HTTPS）</label><input class="field" id="research-endpoint" type="url" placeholder="https://…workers.dev" value="'+esc(config?.endpoint||"")+'">'+
+    '<label class="label"><input id="research-consent" type="checkbox" '+(config?.auto?"checked":"")+'> 导入新教材时自动检索残句</label>'+
+    '<p class="hint">需先部署检索服务。未配置时可使用「核对教材来源」手动搜索。</p>'+
+    '<div class="actions"><button class="btn primary" data-action="run-online" data-id="'+esc(id)+'">保存设置并查找</button></div><div class="error" id="online-error"></div>');
+}
+async function runOnline(id, endpoint, auto=false) {
+  const b=state.books.find(x=>x.id===id); if(!b)return;
+  const parts=fragments(b);
+  if(!parts.length) return toast("未检测到符合规则的可疑片段。");
+  modal('<div class="modal-head"><h2 id="modal-title">在线查找中</h2></div><p class="subtle">正在检索相关资料，请稍候。</p>');
+  const hits=[];
+  for(const part of parts) {
+    try {
+      const r=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:(b.title+" "+part.slice(-100)).slice(0,180)}),signal:AbortSignal.timeout(15000)});
+      if(!r.ok) throw new Error("检索服务返回 "+r.status);
+      const data=await r.json();
+      for(const item of (data.results||[]).slice(0,3)) {
+        const text=new DOMParser().parseFromString(item.description||"","text/html").body.textContent||"";
+        let u; try {u=new URL(item.url);if(!["https:","http:"].includes(u.protocol))continue;}catch{continue;}
+        hits.push({part,title:item.title||u.hostname,url:u.href,text});
+      }
+    } catch(e) {
+      modal('<div class="modal-head"><h2 id="modal-title">检索失败</h2><button class="icon-btn" data-action="close">'+icon("close")+'</button></div><p class="error">'+esc(e.message)+'</p><p class="hint">检查服务地址、密钥和跨域设置。</p>');return;
+    }
+  }
+  const grams=s=>new Set((s.replace(/[^\p{Script=Han}A-Za-z0-9]/gu,"").match(/.{2}/gu)||[]));
+  const additions=[];
+  for(const part of parts) {
+    const a=grams(part);
+    const candidates=hits.filter(h=>h.part===part).flatMap(h=>
+      (h.text.match(/[^。！？!?]+[。！？!?]/g)||[]).filter(s=>s.length>=12&&s.length<=240).map(s=>{
+        const g=grams(s), overlap=[...a].filter(x=>g.has(x)).length/Math.max(1,a.size);
+        return {text:s.trim(),url:h.url,overlap};
+      })).sort((x,y)=>y.overlap-x.overlap);
+    if(candidates[0]?.overlap>=0.55 && !/[的了和与或及是为主][。.!?]$/.test(candidates[0].text))
+      additions.push({text:candidates[0].text,url:candidates[0].url});
+  }
+  if(additions.length) {
+    b.notes=[...new Map([...(b.notes||[]),...additions].map(n=>[n.text,n])).values()];
+    upgradeBook(b); save();
+  }
+  modal('<div class="modal-head"><h2 id="modal-title">相关资料候选</h2><button class="icon-btn" data-action="close">'+icon("close")+'</button></div>'+
+    '<p class="subtle">已自动加入 '+additions.length+' 条高匹配补充资料，作为外部参考保留来源。以下摘要可继续核对。</p>'+
+    hits.map((h,i)=>'<div class="question-preview"><p class="hint">片段 '+esc(h.part)+'</p><a href="'+esc(h.url)+'" target="_blank" rel="noopener noreferrer">'+esc(h.title)+'</a><p>'+esc(h.text)+'</p><button class="btn outline" data-action="use-hit" data-index="'+i+'">核对并补充</button></div>').join("")+
+    (!hits.length?'<p class="empty">未找到相关资料。</p>':""));
+  onlineHits={id,hits};
+}
+let onlineHits=null;
+function editHit(i) {
+  const h=onlineHits?.hits[i];if(!h)return;
+  modal('<div class="modal-head"><h2 id="modal-title">核对补充内容</h2><button class="icon-btn" data-action="close">'+icon("close")+'</button></div>'+
+    '<p class="subtle">打开来源核对后，填写一条完整知识点。它将作为有来源的补充资料生成题目。</p><p class="actions"><a href="'+esc(h.url)+'" target="_blank" rel="noopener noreferrer">打开来源 ↗</a></p>'+
+    '<textarea class="field" id="hit-text" rows="5" maxlength="240">'+esc(h.text.slice(0,240))+'</textarea><div class="actions"><button class="btn primary" data-action="save-hit" data-index="'+i+'">保存补充</button></div><div class="error" id="hit-error"></div>');
 }
 function practice() {
   const choices=[["all","全部教材",state.books.reduce((n,b)=>n+b.questions.length,0)],...state.books.map(b=>[b.id,b.title,b.questions.length])];
@@ -254,11 +321,13 @@ async function importBook() {
   try {
     const text=(importMode==="file"?await readDocument(pendingFile,msg=>{if($("#import-submit")) $("#import-submit").textContent=msg;}):$("#paste-text").value).trim();
     if(text.length<30) throw new Error("未读取到足够的正文，请提供至少 30 个字符的可复制文字。");
-    const book={id:uid(),title,kind:importMode==="file"?pendingFile.name.split(".").pop().toUpperCase():"粘贴",created:Date.now(),text,qualityVersion:2};
+    const book={id:uid(),title,kind:importMode==="file"?pendingFile.name.split(".").pop().toUpperCase():"粘贴",created:Date.now(),text,qualityVersion:3};
     book.questions=generateQuestions(book);
     if(!book.questions.length) throw new Error("未能提取足够的知识点，请导入包含多个完整句子的章节。");
     state.books.push(book); save(); closeModal(); page="detail"; detail(book.id); window.scrollTo(0,0);
     toast("已生成 "+book.questions.length+" 道练习题。");
+    const config=researchConfig();
+    if(config?.auto&&config.endpoint) runOnline(book.id,config.endpoint,true);
   } catch(e) {
     if($("#import-error")) $("#import-error").textContent=e.message||"解析失败，请检查文件格式。";
     if($("#import-submit")) {$("#import-submit").disabled=false;$("#import-submit").textContent="生成题库";}
@@ -307,6 +376,22 @@ document.addEventListener("click",e=>{
     case "delete": deleteBook(id); break;
     case "scope": scopeDialog(id); break;
     case "research": scopeDialog(id,true); break;
+    case "online": onlineDialog(id); break;
+    case "run-online": {
+      const value=$("#research-endpoint").value.trim();
+      try {const u=new URL(value);if(u.protocol!=="https:")throw 0;
+        localStorage.setItem("zhixu-research-config",JSON.stringify({endpoint:u.href,auto:$("#research-consent").checked}));
+        runOnline(id,u.href);
+      } catch {$("#online-error").textContent="请输入有效的 HTTPS 检索服务地址。";}
+      break;
+    }
+    case "use-hit": editHit(Number(el.dataset.index)); break;
+    case "save-hit": {
+      const h=onlineHits?.hits[Number(el.dataset.index)], b=state.books.find(x=>x.id===onlineHits?.id), text=$("#hit-text").value.trim();
+      if(!h||!b)break;
+      if(text.length<12||!/[。.!?]$/.test(text)){$("#hit-error").textContent="请填写以标点结尾的完整知识点。";break;}
+      b.notes=[...(b.notes||[]),{text,url:h.url}];upgradeBook(b);save();closeModal();detail(b.id);toast("补充资料已保存。");break;
+    }
     case "save-scope": case "save-source": {
       const b=state.books.find(x=>x.id===id); if(!b) break;
       if(action==="save-scope") b.scope=$("#scope-text").value.trim();

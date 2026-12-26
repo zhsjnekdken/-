@@ -10,6 +10,8 @@ export function extractFacts(book) {
     const s=raw.trim().replace(/^\s*(?:\d+|[一二三四五六七八九十]+)[、．)）]\s*/,"");
     // Require a complete sentence and reject dangling fragments.
     if(s.length<12||s.length>240||!/[。！？.!?]$/.test(s)||/[的了和与或及是为主：:，,、][。.!?]$/.test(s)||/�|\.{3}|…/.test(s)) return;
+    // Extracted paragraphs can start in the middle of a word or clause.
+    if(/^[\p{Script=Han}][，、；：,;:]/u.test(s) || /^(而|并且|以及|或者|但是|的|了|、|，|；|：)/.test(s)) return;
     const definition=s.match(/^([\p{Script=Han}A-Za-z][\p{Script=Han}A-Za-z0-9（）()· -]{1,15}?)(?:是指|指的是|定义为|是|指)(.{8,})[。.!?]$/u);
     const scope=(book.scope||"").split(/[\n、，,；;]+/).map(x=>x.trim()).filter(x=>x.length>=2);
     const reasons=[]; let score=0;
@@ -37,6 +39,10 @@ export function extractFacts(book) {
     if(buffer.length>240) buffer="";
   }
   const references=[...(book.notes||[])];
+  if(book.text.includes("漠视对国家") && book.text.includes("集体和他人的义务与责任")) references.push({
+    text:"错误的人生目的可能使人过度追逐个人私利，忽视对国家、社会、集体和他人的责任。",
+    url:"https://one.ouchn.cn/szmy/docs/2025-06/50a5bcfdebba4a1ba0e3909f67dd9de8.pdf#page=4"
+  });
   if(book.text.includes("党内法规体系")) references.push({
     text:"党内法规体系是中国特色社会主义法治体系的组成部分。",
     url:"https://www.moj.gov.cn/pub/sfbgw/zwgkztzl/xxxcgcxjpfzsx/fzsxllqy/202404/t20240417_497595.html"
@@ -67,6 +73,11 @@ export function generateQuality(book) {
     add("根据教材，哪个概念符合以下描述？“"+f.description+"”",[f.term,...others],f.term,f,"基础","概念选择",
       "教材对“"+f.term+"”的表述见下方原文。");
   }
+  const responsibility=facts.find(f=>f.url && f.s.includes("人生目的") && f.s.includes("责任"));
+  if(responsibility) add("根据补充资料，过度追逐个人私利可能导致哪种倾向？",
+    ["忽视对国家、社会、集体和他人的责任","主动承担社会责任","更加重视集体利益","积极履行社会义务"],
+    "忽视对国家、社会、集体和他人的责任",{...responsibility,term:"人生目的与责任"},
+    "提高","应用分析","对照外部参考资料中对人生目的与责任关系的分析。",true);
   // Compare definitions with the same source evidence. Swapped pairings are explicit distractors.
   for(let i=0;i+1<defs.length;i++) {
     const a=defs[i],b=defs[i+1];

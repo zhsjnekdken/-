@@ -1,4 +1,4 @@
-const CACHE="zhixu-compact-v2";
+const CACHE="zhixu-compact-v3";
 const FILES=["./","./index.html","./styles.css","./app.js","./engine.js","./quality.js","./favicon.svg","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
