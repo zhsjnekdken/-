@@ -1,4 +1,5 @@
-import {demo, generateQuestions, readDocument} from "./engine.js";
+import {demo, readDocument} from "./engine.js";
+import {generateQuality as generateQuestions} from "./quality.js";
 
 const paths = {
   book:'<path d="M3 5.5c3.5-1 6.5-.5 9 2 2.5-2.5 5.5-3 9-2v13c-3.5-1-6.5-.5-9 2-2.5-2.5-5.5-3-9-2z"/><path d="M12 7.5v13"/>',
@@ -58,7 +59,15 @@ async function loadState() {
     database=null;
     try {const saved=JSON.parse(localStorage.getItem(key)); if(validState(saved)) state=saved;} catch {}
   }
+  for(const b of state.books) if(b.qualityVersion!==2) upgradeBook(b);
   save(); navigate("home");
+}
+function upgradeBook(b) {
+  const next=generateQuestions(b);
+  const active=new Set(next.map(q=>q.id));
+  const old=[...(b.legacyQuestions||[]),...b.questions].filter(q=>!active.has(q.id));
+  b.legacyQuestions=[...new Map(old.map(q=>[q.id,q])).values()];
+  b.questions=next; b.qualityVersion=2;
 }
 function save() {
   try {
@@ -119,7 +128,7 @@ function books() {
   const filtered=state.books.filter(b=>b.title.toLowerCase().includes(search.toLowerCase()));
   shell(head("教材库","管理已导入的教材，查看题库并开始练习。")+
     '<div class="toolbar"><input class="field" id="book-search" placeholder="搜索教材名称" value="'+esc(search)+'" aria-label="搜索教材"><button class="btn primary" data-action="import">'+icon("plus",17)+' 导入教材</button></div>'+
-    (filtered.length?'<div class="list-grid">'+[...filtered].sort((a,b)=>b.created-a.created).map(b=>'<section class="panel book-card"><div class="book-top"><div class="tile-icon lav">'+icon("book",25)+'</div><span class="pill">'+esc(b.kind)+'</span></div><h3>'+esc(b.title)+'</h3><p class="subtle">'+b.questions.length+' 道题 · '+b.text.length.toLocaleString()+' 字符</p><div class="actions"><button class="btn primary" data-action="start-book" data-id="'+esc(b.id)+'">'+icon("play",15)+' 练习</button><button class="btn outline" data-action="detail" data-id="'+esc(b.id)+'">查看题库</button></div></section>').join("")+'</div>':'<div class="panel empty">没有找到教材。</div>')+
+    (filtered.length?'<div class="list-grid">'+[...filtered].sort((a,b)=>b.created-a.created).map(b=>'<section class="panel book-card"><div class="book-top"><div class="tile-icon lav">'+icon("book",25)+'</div><span class="pill">'+esc(b.kind)+'</span></div><h3>'+esc(b.title)+'</h3><p class="subtle">'+b.questions.length+' 道题 · '+b.text.length.toLocaleString()+' 字符</p><div class="actions"><button class="btn primary" data-action="start-book" data-id="'+esc(b.id)+'">'+icon("play",15)+' 练习</button><button class="btn outline" data-action="detail" data-id="'+esc(b.id)+'">查看题库</button><button class="btn delete-btn" data-action="delete" data-id="'+esc(b.id)+'">'+icon("trash",16)+' 删除教材</button></div></section>').join("")+'</div>':'<div class="panel empty">没有找到教材。</div>')+
     '<section class="panel backup-panel"><h2 class="section-title">学习数据备份</h2><p class="subtle">导出备份后，可在手机或其他浏览器的教材库中恢复。</p><div class="actions"><button class="btn outline" data-action="export">导出备份</button><button class="btn outline" data-action="restore">导入备份</button><input type="file" id="restore-input" accept=".json,application/json" hidden></div></section>');
 }
 function detail(id) {
@@ -128,23 +137,39 @@ function detail(id) {
   page="detail";
   shell(head(esc(b.title),"题库依据教材原文自动生成，可逐题检查。")+
     '<div class="toolbar"><button class="btn outline" data-action="nav" data-id="books">返回教材库</button><div class="actions" style="margin:0"><button class="btn outline danger" data-action="delete" data-id="'+esc(id)+'">'+icon("trash",16)+' 删除</button><button class="btn primary" data-action="start-book" data-id="'+esc(id)+'">'+icon("play",16)+' 开始练习</button></div></div>'+
-    '<section class="panel"><div class="panel-head"><h2>题库 · '+b.questions.length+' 题</h2></div>'+
-    b.questions.map((q,i)=>'<details class="question-preview"><summary><span class="pill">'+esc(q.type)+'</span> '+(i+1)+'. '+esc(q.prompt)+'</summary><div class="explain"><b>答案</b> '+esc(q.answer)+'<blockquote>'+esc(q.source)+'</blockquote></div></details>').join("")+'</section>');
+    '<section class="panel"><div class="panel-head"><h2>题库 · '+b.questions.length+' 题</h2></div><p class="subtle">重点等级为复习建议，依据见每题详情。</p><div class="actions"><button class="btn outline" data-action="scope" data-id="'+esc(id)+'">设置老师划定范围</button><button class="btn outline" data-action="research" data-id="'+esc(id)+'">核对教材来源</button></div>'+
+    b.questions.map((q,i)=>'<details class="question-preview"><summary><span class="pill">'+esc(q.level||"旧版")+'</span> '+(i+1)+'. '+esc(q.prompt)+'</summary><div class="explain"><b>答案</b> '+esc(q.answer)+metadata(q)+'<blockquote>'+esc(q.source)+'</blockquote></div></details>').join("")+'</section>');
+}
+function metadata(q) {
+  if(!q.level) return '<p class="hint">旧版题目，依据需重新核对。</p>';
+  let link="";
+  try {const u=new URL(q.sourceUrl);if(["https:","http:"].includes(u.protocol)) link='<p><a href="'+esc(u.href)+'" target="_blank" rel="noopener noreferrer">查看外部来源 ↗</a></p>';} catch {}
+  return '<div class="question-meta"><p><b>知识点</b> '+esc(q.knowledge)+' · '+esc(q.section)+'</p><p><b>重点建议</b> '+esc(q.priority)+' · '+esc((q.reasons||[]).join("、"))+'</p><p><b>题型</b> '+esc(q.type)+' · '+esc(q.level)+(q.extension?' · 延伸变式':'')+'</p><p>'+esc(q.explanation)+'</p>'+link+'</div>';
+}
+function scopeDialog(id, research=false) {
+  const b=state.books.find(x=>x.id===id); if(!b) return;
+  const url="https://www.bing.com/search?q="+encodeURIComponent(b.title+" 教材 版次 ISBN");
+  modal('<div class="modal-head"><h2 id="modal-title">'+(research?"核对教材来源":"教师划定范围")+'</h2><button class="icon-btn" data-action="close">'+icon("close")+'</button></div>'+
+    (research?'<p class="subtle">请核对书名、版次、页码。搜索结果可能来自不同版本。</p><p class="actions"><a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">搜索教材版本 ↗</a></p><p class="hint">补充你已核对的完整知识点及来源链接。补充内容将用于重新出题。</p><label class="label">来源网址</label><input class="field" id="source-url" type="url" placeholder="https://"><label class="label">已核对的完整知识点</label><textarea class="field" id="source-text" rows="4"></textarea>':
+    '<p class="subtle">输入老师划定的章节名或知识点，按换行或逗号分隔。匹配内容优先评级。</p><label class="label">考试范围</label><textarea class="field" id="scope-text" rows="5">'+esc(b.scope||"")+'</textarea>')+
+    '<div class="actions"><button class="btn primary" data-action="'+(research?"save-source":"save-scope")+'" data-id="'+esc(id)+'">保存并重新出题</button></div><p class="hint">旧题与已有错题记录会保留。</p><div class="error" id="scope-error"></div>');
 }
 function practice() {
   const choices=[["all","全部教材",state.books.reduce((n,b)=>n+b.questions.length,0)],...state.books.map(b=>[b.id,b.title,b.questions.length])];
   shell(head("练习中心","选择教材，进行一轮知识填空练习。")+
     '<section class="panel question-wrap"><div class="panel-head"><h2>选择题库</h2></div><div class="choice-list">'+choices.map(([id,t,n])=>'<button class="choice-book '+(selectedBook===id?"selected":"")+'" data-action="choose" data-id="'+esc(id)+'">'+icon("book",21)+'<span class="row-info">'+esc(t)+'</span><span class="pill">'+n+' 题</span></button>').join("")+'</div>'+
     '<label class="label" for="count">本轮题数</label><select id="count" class="field"><option value="5">5 题</option><option value="10" selected>10 题</option><option value="20">20 题</option><option value="all">全部题目</option></select>'+
+    '<label class="label"><input type="checkbox" id="include-extension" checked> 包含进阶与延伸题</label><p class="hint">优先按基础 50%、提高 30%、进阶 20% 抽题；题量不足时用其他题补足。</p>'+
     '<button class="btn primary full" style="margin-top:17px" data-action="start">'+icon("play",17)+' 开始练习</button></section>');
 }
 function mistakes() {
-  const qs=allQuestions().filter(q=>state.wrong[q.id]);
+  const qs=reviewQuestions().filter(q=>state.wrong[q.id]);
   shell(head("错题本","答错的题目会收集在这里，重新答对后自动移出。")+
     '<section class="panel"><div class="panel-head"><h2>待复习 · '+qs.length+' 题</h2>'+(qs.length?'<button class="btn primary" data-action="start-wrong">'+icon("refresh",16)+' 重练错题</button>':'')+'</div>'+
     (qs.length?qs.map((q,i)=>'<details class="question-preview"><summary>'+(i+1)+'. '+esc(q.prompt)+'</summary><div class="explain"><b>答案</b> '+esc(q.answer)+'<blockquote>'+esc(q.source)+'</blockquote></div></details>').join(""):'<div class="empty">暂时没有错题。完成练习后可在这里复习。</div>')+'</section>');
 }
 function allQuestions() {return state.books.flatMap(b=>b.questions);}
+function reviewQuestions() {return state.books.flatMap(b=>[...b.questions,...(b.legacyQuestions||[])]);}
 function navigate(id) {
   page=id; quiz=null; closeModal();
   if(id==="home") home(); else if(id==="books") books(); else if(id==="practice") practice(); else if(id==="mistakes") mistakes();
@@ -155,7 +180,15 @@ function shuffled(a) {
 }
 function startQuiz(qs,count) {
   if(!qs.length) return toast("没有可用题目，请先导入包含完整句子的教材。");
-  quiz={items:shuffled(qs).slice(0,count==="all"?qs.length:Number(count)),index:0,selected:null,correct:0};
+  let items=shuffled(qs);
+  if(count!=="all"&&items.some(q=>q.level)) {
+    const n=Math.min(Number(count),items.length), quotas=[Math.round(n*.5),Math.round(n*.3)];
+    quotas.push(n-quotas[0]-quotas[1]);
+    const picked=["基础","提高","进阶"].flatMap((level,i)=>items.filter(q=>q.level===level).slice(0,quotas[i]));
+    const ids=new Set(picked.map(q=>q.id));
+    items=shuffled([...picked,...items.filter(q=>!ids.has(q.id)).slice(0,n-picked.length)]);
+  } else if(count!=="all") items=items.slice(0,Number(count));
+  quiz={items,index:0,selected:null,correct:0};
   page="quiz"; closeModal(); renderQuiz(); window.scrollTo(0,0);
 }
 function renderQuiz() {
@@ -167,10 +200,10 @@ function renderQuiz() {
   const q=quiz.items[quiz.index], answered=quiz.selected!==null;
   const book=state.books.find(b=>b.id===q.bookId);
   shell(head("知识练习",esc(book?.title||"教材题库"))+
-    '<section class="panel question-wrap"><div class="quiz-meta"><span>第 '+(quiz.index+1)+' / '+quiz.items.length+' 题</span><span class="pill">'+esc(q.type)+'</span></div><div class="progress-track"><div class="progress-fill" style="width:'+((quiz.index+(answered?1:0))/quiz.items.length*100)+'%"></div></div>'+
-    '<h2 class="question-title">'+esc(q.prompt)+'。</h2>'+
+    '<section class="panel question-wrap"><div class="quiz-meta"><span>第 '+(quiz.index+1)+' / '+quiz.items.length+' 题</span><span class="pill">'+esc(q.level||"旧版")+' · '+esc(q.type)+(q.extension?' · 延伸':'')+'</span></div><div class="progress-track"><div class="progress-fill" style="width:'+((quiz.index+(answered?1:0))/quiz.items.length*100)+'%"></div></div>'+
+    '<h2 class="question-title">'+esc(q.prompt)+(/[。！？?!.]$/.test(q.prompt)?"":"。")+'</h2>'+
     q.options.map((o,i)=>'<button class="option '+(answered?(o===q.answer?"correct":o===quiz.selected?"wrong":""):"")+'" data-action="answer" data-index="'+i+'" '+(answered?"disabled":"")+'><span class="letter">'+String.fromCharCode(65+i)+'</span>'+esc(o)+'</button>').join("")+
-    (answered?'<div class="explain"><b>'+(quiz.selected===q.answer?"回答正确":"回答错误，正确答案为 "+esc(q.answer))+'</b><blockquote>'+esc(q.source)+'</blockquote></div><button class="btn primary full" style="margin-top:16px" data-action="next">'+(quiz.index+1===quiz.items.length?"查看结果":"下一题")+' '+icon("arrow",16)+'</button>':'')+
+    (answered?'<div class="explain"><b>'+(quiz.selected===q.answer?"回答正确":"回答错误，正确答案为 "+esc(q.answer))+'</b>'+metadata(q)+'<blockquote>'+esc(q.source)+'</blockquote></div><button class="btn primary full" style="margin-top:16px" data-action="next">'+(quiz.index+1===quiz.items.length?"查看结果":"下一题")+' '+icon("arrow",16)+'</button>':'')+
     '<button class="link-btn" style="margin-top:16px" data-action="exit">结束本轮</button></section>');
 }
 function answer(i) {
@@ -221,7 +254,7 @@ async function importBook() {
   try {
     const text=(importMode==="file"?await readDocument(pendingFile,msg=>{if($("#import-submit")) $("#import-submit").textContent=msg;}):$("#paste-text").value).trim();
     if(text.length<30) throw new Error("未读取到足够的正文，请提供至少 30 个字符的可复制文字。");
-    const book={id:uid(),title,kind:importMode==="file"?pendingFile.name.split(".").pop().toUpperCase():"粘贴",created:Date.now(),text};
+    const book={id:uid(),title,kind:importMode==="file"?pendingFile.name.split(".").pop().toUpperCase():"粘贴",created:Date.now(),text,qualityVersion:2};
     book.questions=generateQuestions(book);
     if(!book.questions.length) throw new Error("未能提取足够的知识点，请导入包含多个完整句子的章节。");
     state.books.push(book); save(); closeModal(); page="detail"; detail(book.id); window.scrollTo(0,0);
@@ -235,7 +268,7 @@ async function importBook() {
 function deleteBook(id) {
   const b=state.books.find(x=>x.id===id); if(!b) return;
   if(!confirm("删除「"+b.title+"」及其题库和错题记录？此操作无法撤销。")) return;
-  const ids=new Set(b.questions.map(q=>q.id));
+  const ids=new Set([...b.questions,...(b.legacyQuestions||[])].map(q=>q.id));
   state.books=state.books.filter(x=>x.id!==id);
   for(const qid of ids) delete state.wrong[qid];
   state.attempts=state.attempts.filter(a=>!ids.has(a.questionId));
@@ -272,13 +305,26 @@ document.addEventListener("click",e=>{
     case "mode": if(!busy){importMode=id;renderImport();} break;
     case "detail": detail(id); window.scrollTo(0,0); break;
     case "delete": deleteBook(id); break;
+    case "scope": scopeDialog(id); break;
+    case "research": scopeDialog(id,true); break;
+    case "save-scope": case "save-source": {
+      const b=state.books.find(x=>x.id===id); if(!b) break;
+      if(action==="save-scope") b.scope=$("#scope-text").value.trim();
+      else {
+        const url=$("#source-url").value.trim(), text=$("#source-text").value.trim();
+        try {const u=new URL(url);if(!["https:","http:"].includes(u.protocol)||text.length<12||text.length>240||!/[。.!?]$/.test(text)) throw 0;}
+        catch {$("#scope-error").textContent="请填写有效的网址和一条完整知识点（12–240 字，以句号等结尾）。";break;}
+        b.notes=[...(b.notes||[]),{url,text}];
+      }
+      upgradeBook(b); save(); closeModal(); detail(id); toast("题库已更新。"); break;
+    }
     case "export": exportBackup(); break;
     case "restore": $("#restore-input").click(); break;
     case "demo": {const b=state.books.find(x=>x.id===demo.id); if(b) startQuiz(b.questions,"5"); else toast("示例教材已删除，请从教材库导入内容。"); break;}
     case "choose": selectedBook=id; practice(); break;
-    case "start": {const count=$("#count").value; startQuiz(selectedBook==="all"?allQuestions():state.books.find(b=>b.id===selectedBook)?.questions||[],count);break;}
+    case "start": {const count=$("#count").value; let qs=selectedBook==="all"?allQuestions():state.books.find(b=>b.id===selectedBook)?.questions||[];if(!$("#include-extension").checked) qs=qs.filter(q=>q.level!=="进阶"&&!q.extension);startQuiz(qs,count);break;}
     case "start-book": startQuiz(state.books.find(b=>b.id===id)?.questions||[],"10"); break;
-    case "start-wrong": startQuiz(allQuestions().filter(q=>state.wrong[q.id]),"all"); break;
+    case "start-wrong": startQuiz(reviewQuestions().filter(q=>state.wrong[q.id]),"all"); break;
     case "answer": answer(Number(el.dataset.index)); break;
     case "next": if(quiz&&quiz.selected!==null){quiz.index++;quiz.selected=null;renderQuiz();window.scrollTo(0,0);} break;
     case "exit": navigate("practice"); break;
