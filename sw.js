@@ -1,5 +1,5 @@
-const CACHE="zhixu-compact-v4";
-const FILES=["./","./index.html","./styles.css","./app.js","./engine.js","./quality.js","./lab.js","./lab-data.js","./sql-runner.js","./sql-wasm.js","./sql-wasm.wasm","./favicon.svg","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
+const CACHE="zhixu-compact-v5";
+const FILES=["./","./index.html","./styles.css","./app.js","./engine.js","./quality.js","./lab.js","./lab-data.js","./course.js","./course-ui.js","./course-material.js","./sql-runner.js","./sql-wasm.js","./sql-wasm.wasm","./favicon.svg","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 self.addEventListener("install",e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()));
 });

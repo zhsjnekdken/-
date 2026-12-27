@@ -1,6 +1,6 @@
 import {demo, readDocument} from "./engine.js";
 import {generateQuality as generateQuestions} from "./quality.js?v=3";
-import {renderLab} from "./lab.js?v=4";
+import {renderLab} from "./lab.js?v=5";
 
 const paths = {
   book:'<path d="M3 5.5c3.5-1 6.5-.5 9 2 2.5-2.5 5.5-3 9-2v13c-3.5-1-6.5-.5-9 2-2.5-2.5-5.5-3-9-2z"/><path d="M12 7.5v13"/>',
@@ -369,6 +369,7 @@ async function restoreBackup(file) {
     if(incoming.lab) {
       state.lab ||= {};
       for(const group of ["records","days","drafts"]) state.lab[group]={...(incoming.lab[group]||{}),...(state.lab[group]||{})};
+      if(incoming.lab.course && !state.lab.course) state.lab.course=incoming.lab.course;
     }
     for(const id of addedIds) if(incoming.wrong[id]) state.wrong[id]=true;
     save(); books(); toast("已合并 "+added.length+" 本教材。已有教材保留当前记录。");

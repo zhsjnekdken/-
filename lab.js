@@ -1,4 +1,5 @@
 import {projects,schema,pythonFile} from "./lab-data.js";
+import {renderCourse} from "./course-ui.js?v=5";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
 export function renderLab(root, store) {
@@ -34,6 +35,12 @@ export function renderLab(root, store) {
       (day.length?'<div class="lab-grid">'+day.map(card).join("")+'</div>':'<p class="subtle">今日暂无推荐任务，可从下方项目库复习。</p>')+
       '<div class="panel-head lab-section"><h2>项目库</h2></div><div class="lab-filters">'+["全部","SQL","Python","计算机基础","数据工程"].map(t=>'<button class="tab '+(filter===t?"active":"")+'" data-lab="filter" data-id="'+t+'">'+t+'</button>').join("")+'</div>'+
       '<div class="lab-grid">'+projects.filter(p=>filter==="全部"||p.track===filter).map(card).join("")+'</div>';
+    const legacy=document.createElement("details");
+    legacy.className="lab-section";
+    legacy.innerHTML="<summary>展开原有单项练习</summary>";
+    while(root.firstChild) legacy.append(root.firstChild);
+    const course=document.createElement("div");root.append(course,legacy);
+    renderCourse(course,data,save);
   }
   function detail(id) {
     const p=projects.find(x=>x.id===id);if(!p)return overview();
