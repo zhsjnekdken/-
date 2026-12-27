@@ -1,5 +1,5 @@
 import {projects,schema,pythonFile} from "./lab-data.js";
-import {renderCourse} from "./course-ui.js?v=5";
+import {renderCourse} from "./course-ui.js?v=6";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
 export function renderLab(root, store) {

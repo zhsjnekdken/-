@@ -1,6 +1,6 @@
 import {demo, readDocument} from "./engine.js";
 import {generateQuality as generateQuestions} from "./quality.js?v=3";
-import {renderLab} from "./lab.js?v=5";
+import {renderLab} from "./lab.js?v=6";
 
 const paths = {
   book:'<path d="M3 5.5c3.5-1 6.5-.5 9 2 2.5-2.5 5.5-3 9-2v13c-3.5-1-6.5-.5-9 2-2.5-2.5-5.5-3-9-2z"/><path d="M12 7.5v13"/>',
